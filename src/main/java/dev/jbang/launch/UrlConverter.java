@@ -33,6 +33,10 @@ public class UrlConverter {
         }
         
         String path = "/" + String.join("/", segments);
+        // A single trailing slash is ignored by urlToCommand, so a trailing empty argument needs an extra one
+        if (args[args.length - 1].isEmpty()) {
+            path += "/";
+        }
         return URI.create(args[0] + "://" + path);
     }
     
@@ -60,6 +64,10 @@ public class UrlConverter {
             // Split path into segments and decode each one
             List<String> args = new ArrayList<>();
             args.add(uri.getScheme()); // Add scheme as first argument
+            // Browsers and Windows may append a slash to the URL, so a single trailing slash is ignored
+            if (path.endsWith("/")) {
+                path = path.substring(0, path.length() - 1);
+            }
             String[] segments = path.split("/", -1); // -1 preserves trailing empty segments
             for (int i = 1; i < segments.length; i++) { // Skip first empty segment from leading slash
                 args.add(decode(segments[i]));
@@ -84,25 +92,26 @@ public class UrlConverter {
     }
     
     /**
-     * URL-encodes a string using RFC 3986 encoding for URL paths.
+     * URL-encodes a string as a single RFC 3986 path segment.
+     * The URI constructor quotes everything except /, which it keeps as the path separator.
+     * Any literal % is already quoted to %25 at that point, so encoding / as %2F is unambiguous.
      */
     private static String encode(String s) {
         try {
-            // Use URI constructor for RFC 3986 compliant encoding
             URI uri = new URI("http", "example.com", "/" + s, null);
-            String encoded = uri.getRawPath();
             // Remove the leading slash that URI adds
-            return encoded.substring(1);
+            return uri.getRawPath().substring(1).replace("/", "%2F");
         } catch (URISyntaxException e) {
             throw new IllegalStateException("Failed to encode string: " + s, e);
         }
     }
-    
+
     /**
-     * URL-decodes a string using UTF-8 encoding.
+     * Percent-decodes a path segment using UTF-8 encoding.
+     * URLDecoder does form decoding, so + is protected to not become a space.
      */
     private static String decode(String s) {
-        return URLDecoder.decode(s, StandardCharsets.UTF_8);
+        return URLDecoder.decode(s.replace("+", "%2B"), StandardCharsets.UTF_8);
     }
     
     /**

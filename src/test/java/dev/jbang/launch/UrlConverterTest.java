@@ -108,7 +108,7 @@ class UrlConverterTest {
     }
 
     @Test
-    @DisplayName("commandToUrl should handle trailing empty argument")
+    @DisplayName("commandToUrl should write an extra slash for a trailing empty argument")
     void commandToUrl_TrailingEmptyArgument() {
         // Given
         String[] args = {"jbang", "run", "test.java", ""};
@@ -116,8 +116,8 @@ class UrlConverterTest {
         // When
         var result = UrlConverter.commandToUrl(args);
 
-        // Then
-        assertThat(result.toASCIIString()).isEqualTo("jbang:///run/test.java/");
+        // Then - a single trailing slash is ignored when parsing, so the empty argument needs two
+        assertThat(result.toASCIIString()).isEqualTo("jbang:///run/test.java//");
     }
 
     @ParameterizedTest
@@ -220,7 +220,7 @@ class UrlConverterTest {
     }
 
     @Test
-    @DisplayName("urlToCommand should handle URL with trailing slash")
+    @DisplayName("urlToCommand should ignore a single trailing slash (browsers and Windows may add one)")
     void urlToCommand_UrlWithTrailingSlash() {
         // Given
         String url = "jbang:///run/Hello.java/";
@@ -229,7 +229,7 @@ class UrlConverterTest {
         List<String> result = UrlConverter.urlToCommand(url);
 
         // Then
-        assertThat(result).containsExactly("jbang", "run", "Hello.java", "");
+        assertThat(result).containsExactly("jbang", "run", "Hello.java");
     }
 
     @ParameterizedTest
@@ -359,6 +359,52 @@ class UrlConverterTest {
 
         // Then
         assertThat(convertedArgs).containsExactly(originalArgs);
+    }
+
+    @Test
+    @DisplayName("urlToCommand should keep + as is (it is not a space in a URL path)")
+    void urlToCommand_PlusIsNotASpace() {
+        List<String> result = UrlConverter.urlToCommand("jbang:///--java/21+/Hello.java");
+
+        assertThat(result).containsExactly("jbang", "--java", "21+", "Hello.java");
+    }
+
+    @Test
+    @DisplayName("Round-trip conversion should preserve +")
+    void roundTripConversion_PreservesPlus() {
+        String[] originalArgs = {"jbang", "--java", "21+", "a+b.java"};
+
+        var url = UrlConverter.commandToUrl(originalArgs);
+
+        assertThat(UrlConverter.urlToCommand(url.toString())).containsExactly(originalArgs);
+    }
+
+    @Test
+    @DisplayName("commandToUrl should encode / inside an argument")
+    void commandToUrl_EncodesSlash() {
+        var result = UrlConverter.commandToUrl("jbang", "run", "github:jbangdev/x@main");
+
+        assertThat(result.toASCIIString()).isEqualTo("jbang:///run/github:jbangdev%2Fx@main");
+    }
+
+    @Test
+    @DisplayName("Round-trip conversion should preserve URL arguments")
+    void roundTripConversion_PreservesUrlArguments() {
+        String[] originalArgs = {"jbang", "run", "https://example.com/a%20b/Hello.java?raw=true#top"};
+
+        var url = UrlConverter.commandToUrl(originalArgs);
+
+        assertThat(UrlConverter.urlToCommand(url.toString())).containsExactly(originalArgs);
+    }
+
+    @Test
+    @DisplayName("Round-trip conversion should preserve a trailing empty argument")
+    void roundTripConversion_PreservesTrailingEmptyArgument() {
+        String[] originalArgs = {"jbang", "run", "test.java", ""};
+
+        var url = UrlConverter.commandToUrl(originalArgs);
+
+        assertThat(UrlConverter.urlToCommand(url.toString())).containsExactly(originalArgs);
     }
 
     @Test
