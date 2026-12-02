@@ -68,6 +68,48 @@ public class Cli {
     }
 
     /**
+     * Picks the URL string passed on the command line.
+     *
+     * @param rawCommandLine the unsplit process command line on Windows, or null if unavailable
+     * @return the URL, or null (after reporting to err) if it can't be determined safely
+     */
+    public static String urlArgument(String[] args, boolean windows, String rawCommandLine, PrintStream err) {
+        if (!windows) {
+            return args[0];
+        }
+        // Windows splits the command line itself, treating every " as a quote toggle, so a " in the URL
+        // is lost and the rest of the URL may end up in further arguments. The raw command line still has it.
+        if (rawCommandLine != null) {
+            return urlFromWindowsCommandLine(rawCommandLine);
+        }
+        if (args.length > 1) {
+            err.println("The URL contains an unencoded \" that Windows removed; encode it as %22: " + String.join(" ", args));
+            return null;
+        }
+        return args[0];
+    }
+
+    /**
+     * Extracts the first argument from a Windows command line built from the registry command "<exe>" "%1",
+     * keeping any " inside it.
+     */
+    private static String urlFromWindowsCommandLine(String commandLine) {
+        String rest;
+        if (commandLine.startsWith("\"")) {
+            // the program name has no escapes: it ends at the next quote
+            rest = commandLine.substring(commandLine.indexOf('"', 1) + 1);
+        } else {
+            int end = commandLine.indexOf(' ');
+            rest = end < 0 ? "" : commandLine.substring(end);
+        }
+        rest = rest.strip();
+        if (rest.length() >= 2 && rest.startsWith("\"") && rest.endsWith("\"")) {
+            rest = rest.substring(1, rest.length() - 1);
+        }
+        return rest;
+    }
+
+    /**
      * Parses the URI passed on the command line.
      *
      * @return the URI, or null (after reporting to err) if it is not a usable URI

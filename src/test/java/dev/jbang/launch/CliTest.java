@@ -125,6 +125,45 @@ class CliTest {
     }
 
     @Test
+    @DisplayName("Windows: the URL is taken from the raw command line, where \" survives")
+    void windowsUsesRawCommandLine() {
+        // what ShellExecute builds from the registry command "<exe>" "%1", and how argv splits it
+        String raw = "\"C:\\Program Files\\jbang-launch\\jbang-launch.exe\" \"jbang:///run/q\"q/a b/c\"";
+        String[] argv = { "jbang:///run/qq/a", "b/c" };
+
+        assertThat(Cli.urlArgument(argv, true, raw, System.err)).isEqualTo("jbang:///run/q\"q/a b/c");
+    }
+
+    @Test
+    @DisplayName("Windows: an unquoted URL typed in a console is taken from the raw command line too")
+    void windowsUnquotedRawCommandLine() {
+        assertThat(Cli.urlArgument(new String[] { "jbang:///run/x.java" }, true,
+                "jbang-launch.exe   jbang:///run/x.java", System.err)).isEqualTo("jbang:///run/x.java");
+    }
+
+    @Test
+    @DisplayName("Windows without the raw command line: a URL split by an unencoded quote is refused, not truncated")
+    void windowsSplitUrlIsRefused() {
+        assertThat(Cli.urlArgument(new String[] { "jbang:///run/qq/a", "b/c" }, true, null,
+                new PrintStream(err, true, StandardCharsets.UTF_8))).isNull();
+        assertThat(err()).contains("%22");
+    }
+
+    @Test
+    @DisplayName("Windows without the raw command line: a single argument is used as is")
+    void windowsSingleArgumentWithoutRawCommandLine() {
+        assertThat(Cli.urlArgument(new String[] { "jbang:///run/x.java" }, true, null, System.err))
+                .isEqualTo("jbang:///run/x.java");
+    }
+
+    @Test
+    @DisplayName("macOS/Linux: the first argument is the URL")
+    void otherOsUsesFirstArgument() {
+        assertThat(Cli.urlArgument(new String[] { "jbang:///run/q\"q/a b" }, false, null, System.err))
+                .isEqualTo("jbang:///run/q\"q/a b");
+    }
+
+    @Test
     @DisplayName("a jbang:// argument is parsed")
     void validUri() {
         assertThat(Cli.parseUri("jbang:///run/x.java", System.err)).hasToString("jbang:///run/x.java");
