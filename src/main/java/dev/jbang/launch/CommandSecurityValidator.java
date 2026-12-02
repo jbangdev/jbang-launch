@@ -4,18 +4,14 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Security validator to prevent command injection attacks when launching commands in terminals.
+ * Rejects arguments that can't be shown to the user or passed to a terminal safely.
+ * Shell characters are not rejected here; {@link TerminalLauncher} quotes them.
  */
 public class CommandSecurityValidator {
     
-    // Pattern to detect dangerous shell characters and command injection patterns
-    private static final Pattern DANGEROUS_PATTERN = Pattern.compile(
-        "[;&|`$(){}<>\\[\\]\\\\!\\*\\?~\\n\\r]" // Shell metacharacters
-    );
-    
-    // Pattern to detect potential command injection attempts
-    private static final Pattern INJECTION_PATTERN = Pattern.compile(
-        "(\\$\\{[^}]*\\}|\\$\\([^)]*\\)|`[^`]*`|\\$\\(\\$[^)]*\\))" // Command substitution
+    // Control characters, plus bidi overrides/isolates and zero-width characters that can hide or reorder text
+    private static final Pattern UNSAFE_PATTERN = Pattern.compile(
+        "[\\p{Cntrl}\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200D\\uFEFF]"
     );
     
     /**
@@ -45,15 +41,8 @@ public class CommandSecurityValidator {
             throw new SecurityException("Argument cannot be null");
         }
         
-        // Check for dangerous shell characters
-        if (DANGEROUS_PATTERN.matcher(arg).find()) {
-            throw new SecurityException("Dangerous shell characters detected in argument: " + arg);
+        if (UNSAFE_PATTERN.matcher(arg).find()) {
+            throw new SecurityException("Unsafe characters detected in argument: " + arg);
         }
-        
-        // Check for command injection patterns
-        if (INJECTION_PATTERN.matcher(arg).find()) {
-            throw new SecurityException("Potential command injection detected in argument: " + arg);
-        }
-        
     }
-} 
+}
