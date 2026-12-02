@@ -101,6 +101,30 @@ class CliTest {
     }
 
     @Test
+    @DisplayName("existing %-escapes in an unencoded URL are kept, not encoded again")
+    void existingEscapesAreKept() {
+        URI uri = Cli.parseUri("jbang:///run/100%25/a%2Fb/%2525/a b", System.err);
+
+        assertThat(UrlConverter.urlToCommand(uri.toString())).containsExactly("jbang", "run", "100%", "a/b", "%25", "a b");
+    }
+
+    @Test
+    @DisplayName("# in an unencoded URL starts the fragment, as in a browser")
+    void hashStartsFragment() {
+        URI uri = Cli.parseUri("jbang:///run/a b#frag ment", System.err);
+
+        assertThat(UrlConverter.urlToCommand(uri.toString())).containsExactly("jbang", "run", "a b");
+        assertThat(uri.getFragment()).isEqualTo("frag ment");
+    }
+
+    @Test
+    @DisplayName("a malformed %-escape is reported")
+    void malformedEscape() {
+        assertThat(Cli.parseUri("jbang:///run/100%", new PrintStream(err, true, StandardCharsets.UTF_8))).isNull();
+        assertThat(err()).contains("jbang:///run/100%");
+    }
+
+    @Test
     @DisplayName("a jbang:// argument is parsed")
     void validUri() {
         assertThat(Cli.parseUri("jbang:///run/x.java", System.err)).hasToString("jbang:///run/x.java");

@@ -86,24 +86,21 @@ public class Cli {
         }
     }
 
-    // ASCII characters allowed in a URI by RFC 3986, besides letters and digits; % is kept as-is for existing escapes
-    private static final String URI_CHARS = "-._~:/?#[]@!$&'()*+,;=%";
-
     /**
      * Browsers percent-encode characters that are illegal in a URI before handing it over,
      * but Windows ShellExecute and xdg-open pass hand-written URLs through raw, so do the same here.
      */
-    private static String encodeIllegalCharacters(String s) {
-        StringBuilder sb = new StringBuilder();
-        for (byte b : s.getBytes(StandardCharsets.UTF_8)) {
-            char c = (char) (b & 0xff);
-            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || URI_CHARS.indexOf(c) >= 0) {
-                sb.append(c);
-            } else {
-                sb.append(String.format("%%%02X", b & 0xff));
-            }
+    private static String encodeIllegalCharacters(String s) throws URISyntaxException {
+        int colon = s.indexOf(':');
+        if (colon < 1) {
+            return s;
         }
-        return sb.toString();
+        int hash = s.indexOf('#', colon);
+        String ssp = hash < 0 ? s.substring(colon + 1) : s.substring(colon + 1, hash);
+        String fragment = hash < 0 ? null : s.substring(hash + 1);
+        // This constructor quotes illegal characters but also every %, which turns each existing escape's %
+        // into %25. Nothing else produces %25, so undoing that keeps the original escapes as they were.
+        return new URI(s.substring(0, colon), ssp, fragment).toString().replace("%25", "%");
     }
 
     /**
