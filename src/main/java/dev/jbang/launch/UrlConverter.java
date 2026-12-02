@@ -87,7 +87,13 @@ public class UrlConverter {
      * @throws IllegalArgumentException if url is null or invalid
      */
     public static String urlToCommandString(String url) {
-        List<String> args = urlToCommand(url);
+        return toCommandString(urlToCommand(url));
+    }
+
+    /**
+     * Joins command line arguments into a string, quoting the ones that contain spaces or quotes.
+     */
+    public static String toCommandString(List<String> args) {
         return String.join(" ", quoteArgs(args));
     }
     
