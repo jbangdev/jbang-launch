@@ -33,8 +33,6 @@
   <string>DEPLOY_BUNDLE_COPYRIGHT</string>DEPLOY_FILE_ASSOCIATIONS
   <key>NSHighResolutionCapable</key>
   <string>true</string>
-  <key>NSMicrophoneUsageDescription</key>
-  <string>The application DEPLOY_LAUNCHER_NAME is requesting access to the microphone.</string>
 <!-- JBang Protocol - everything above is defaults from jpackage - this was taken from plite -->
 <key>CFBundleURLTypes</key>
 <array>

@@ -16,7 +16,7 @@ image:https://github.com/jbangdev/jbang-launch/actions/workflows/early-access.ym
 
 Once it works, you can use the `jbang://` protocol handler to open jbang scripts.
 
-For now it attempts to open and run the linked commannd in at the OS terminal.
+For now it opens the OS terminal and runs the linked command there.
 
 Below are some examples of what you can do with it:
 
@@ -34,7 +34,7 @@ Below are some examples of what you can do with it:
 
 :releases-url: https://github.com/jbangdev/jbang-launch/releases/download/early-access
 
-These builds are not signed, so things is not as smooth as it could be. See column Notes for details.
+These builds are not signed, so things are not as smooth as they could be. See column Notes for details.
 
 [cols="1,1,2", options="header"]
 |===
@@ -44,14 +44,18 @@ These builds are not signed, so things is not as smooth as it could be. See colu
 
 | 🖥️ macOS (Intel)
 | link:{releases-url}/jbang-launch-early-access-osx-x86_64.pkg[PKG] / link:{releases-url}/jbang-launch-early-access-osx-x86_64.dmg[DMG]
-| After download, you may need to remove the quarantine attribute via the terminal: `xattr -dr com.apple.quarantine /Downloads/jbang-launch.dmg` and possibly also once installed `xattr -dr com.apple.quarantine /Applications/jbang-launch.app`
+| After download, you may need to remove the quarantine attribute via the terminal: `xattr -dr com.apple.quarantine /Downloads/jbang-launch.dmg` and possibly also once installed `xattr -dr com.apple.quarantine /Applications/jbang-launch.app`. The first launch asks for permission to control Terminal.
 
 | 🍏 macOS (Apple Silicon)
 | link:{releases-url}/jbang-launch-early-access-osx-aarch64.pkg[PKG] / link:{releases-url}/jbang-launch-early-access-osx-aarch64.dmg[DMG]
-| After download, you may need to remove the quarantine attribute via the terminal: `xattr -dr com.apple.quarantine /Downloads/jbang-launch.dmg` and possibly also once installed `xattr -dr com.apple.quarantine /Applications/jbang-launch.app`
+| After download, you may need to remove the quarantine attribute via the terminal: `xattr -dr com.apple.quarantine /Downloads/jbang-launch.dmg` and possibly also once installed `xattr -dr com.apple.quarantine /Applications/jbang-launch.app`. The first launch asks for permission to control Terminal.
 
 | 🐧 Linux (x86_64)
 | link:{releases-url}/jbang-launch_early-access-1_amd64.deb[DEB] / link:{releases-url}/jbang-launch-early-access-1.x86_64.rpm[RPM]
+| After download, use your distro's package manager to install.
+
+| 🐧 Linux (aarch64)
+| link:{releases-url}/jbang-launch_early-access-1_arm64.deb[DEB] / link:{releases-url}/jbang-launch-early-access-1.aarch64.rpm[RPM]
 | After download, use your distro's package manager to install.
 
 | 🪟 Windows (x86_64)
