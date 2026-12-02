@@ -2,77 +2,129 @@ package dev.jbang.launch;
 
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public class TerminalLauncher {
 
+    public enum OsKind { MAC, LINUX, WINDOWS, WSL }
+
+    /**
+     * The OS to launch on and the terminals available on it, in order of preference.
+     */
+    public record Platform(OsKind os, List<String> terminals) {
+
+        public static Platform current() {
+            String os = System.getProperty("os.name").toLowerCase();
+            OsKind kind;
+            List<String> candidates;
+            if (isWSL()) {
+                kind = OsKind.WSL;
+                candidates = List.of("wt.exe");
+            } else if (os.contains("win")) {
+                kind = OsKind.WINDOWS;
+                candidates = List.of("wt.exe");
+            } else if (os.contains("mac")) {
+                kind = OsKind.MAC;
+                candidates = List.of();
+            } else if (os.contains("nux") || os.contains("nix")) {
+                kind = OsKind.LINUX;
+                candidates = detectPreferredLinuxTerminals();
+            } else {
+                throw new UnsupportedOperationException("Unsupported OS: " + os);
+            }
+            return new Platform(kind, candidates.stream().filter(TerminalLauncher::isCommandAvailable).toList());
+        }
+    }
+
     public static void launchInTerminal(List<String> commandArgs) throws IOException {
+        new ProcessBuilder(buildLaunchCommand(commandArgs, Platform.current())).start();
+    }
+
+    /**
+     * Builds the process command line that opens a terminal running the given command.
+     *
+     * @throws SecurityException if an argument can't be passed safely
+     * @throws IOException if no usable terminal is available
+     */
+    public static List<String> buildLaunchCommand(List<String> commandArgs, Platform platform) throws IOException {
         if (commandArgs == null || commandArgs.isEmpty()) {
             throw new IllegalArgumentException("No command specified.");
         }
 
-        // Security validation - hard fail on any suspicious patterns
-        
         CommandSecurityValidator.validateCommand(commandArgs);
         
-        String os = System.getProperty("os.name").toLowerCase();
         String command = commandArgs.stream()
-                .map(TerminalLauncher::escapeShellArg)
+                .map(TerminalLauncher::posixQuote)
                 .collect(Collectors.joining(" "));
 
-        if (isWSL()) {
-            launchInWSL(command);
-        } else if (os.contains("win")) {
-            launchOnWindows(command);
-        } else if (os.contains("mac")) {
-            launchOnMac(command);
-        } else if (os.contains("nux") || os.contains("nix")) {
-            launchOnLinux(command);
-        } else {
-            throw new UnsupportedOperationException("Unsupported OS: " + os);
-        }
+        return switch (platform.os()) {
+            case WSL -> launchInWSL(command, platform);
+            case WINDOWS -> launchOnWindows(commandArgs, platform);
+            case MAC -> launchOnMac(command);
+            case LINUX -> launchOnLinux(command, platform);
+        };
     }
 
     // region OS-specific implementations
 
-    private static void launchOnWindows(String command) throws IOException {
-        if (isCommandAvailable("wt.exe")) {
-            new ProcessBuilder("cmd", "/c", "start", "wt.exe", "powershell", "-NoExit", "-Command", command).start();
-        } else if (isCommandAvailable("powershell.exe")) {
-            new ProcessBuilder("cmd", "/c", "start", "powershell", "-NoExit", "-Command", command).start();
-        } else {
-            new ProcessBuilder("cmd", "/c", "start", "cmd", "/k", command).start();
+    // jbang.cmd re-parses its arguments with cmd.exe, and PowerShell 5.1 mangles " when calling native commands
+    private static final Pattern WINDOWS_UNSAFE = Pattern.compile("[\"%^&|<>]");
+
+    /**
+     * Runs the command in PowerShell. It is passed with -EncodedCommand so the only
+     * characters cmd.exe (needed for "start") sees are base64.
+     */
+    private static List<String> launchOnWindows(List<String> commandArgs, Platform platform) {
+        for (String arg : commandArgs) {
+            if (WINDOWS_UNSAFE.matcher(arg).find()) {
+                throw new SecurityException("Characters \" % ^ & | < > are not supported on Windows: " + arg);
+            }
         }
+        String script = "& " + commandArgs.stream()
+                .map(arg -> "'" + arg.replace("'", "''") + "'")
+                .collect(Collectors.joining(" "));
+        String encoded = Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_16LE));
+
+        List<String> cmd = new ArrayList<>(List.of("cmd", "/c", "start", ""));
+        if (platform.terminals().contains("wt.exe")) {
+            cmd.add("wt.exe");
+        }
+        cmd.addAll(List.of("powershell", "-NoExit", "-EncodedCommand", encoded));
+        return cmd;
     }
 
-    private static void launchInWSL(String command) throws IOException {
-        if (isCommandAvailable("wt.exe")) {
-            new ProcessBuilder("cmd.exe", "/c", "start", "wt.exe", "wsl", "-e", "bash", "-c", command).start();
+    /**
+     * Starts Windows Terminal directly through WSL interop, so cmd.exe never parses the command.
+     * wt.exe treats ; as its own command separator, so it is escaped.
+     */
+    private static List<String> launchInWSL(String command, Platform platform) {
+        if (command.contains("\"")) {
+            throw new SecurityException("Character \" is not supported on WSL: " + command);
+        }
+        if (platform.terminals().contains("wt.exe")) {
+            return List.of("wt.exe", "wsl.exe", "-e", "bash", "-c", (command + "; exec bash").replace(";", "\\;"));
         } else {
             throw new UnsupportedOperationException("Windows Terminal (wt.exe) not found for WSL launch.");
         }
     }
 
-    private static void launchOnMac(String command) throws IOException {
-        new ProcessBuilder("osascript", "-e",
-                "tell app \"Terminal\" to do script \"" + command.replace("\"", "\\\"") + "\"").start();
+    private static List<String> launchOnMac(String command) {
+        return List.of("osascript", "-e",
+                "tell app \"Terminal\" to do script \"" + command.replace("\\", "\\\\").replace("\"", "\\\"") + "\"");
     }
 
-    private static void launchOnLinux(String command) throws IOException {
-        List<String> preferredTerms = detectPreferredLinuxTerminals();
-
-        for (String term : preferredTerms) {
-            if (isCommandAvailable(term)) {
-                List<String> cmd = new ArrayList<>();
-                cmd.add(term);
-                if (!term.contains("xterm")) {
-                    cmd.add("--");
-                }
-                cmd.addAll(List.of("bash", "-c", command + "; exec bash"));
-                new ProcessBuilder(cmd).start();
-                return;
+    private static List<String> launchOnLinux(String command, Platform platform) throws IOException {
+        for (String term : platform.terminals()) {
+            List<String> cmd = new ArrayList<>();
+            cmd.add(term);
+            if (!term.contains("xterm")) {
+                cmd.add("--");
             }
+            cmd.addAll(List.of("bash", "-c", command + "; exec bash"));
+            return cmd;
         }
 
         throw new IOException("No known terminal emulator found on Linux.");
@@ -127,8 +179,16 @@ public class TerminalLauncher {
         return new ArrayList<>(terms);
     }
 
-    private static String escapeShellArg(String arg) {
-        return arg.replace("'", "'\"'\"'");
+    private static final Pattern POSIX_SAFE = Pattern.compile("[A-Za-z0-9_@%+=:,./-]+");
+
+    /**
+     * Quotes an argument for a POSIX shell, using single quotes unless it only has safe characters.
+     */
+    private static String posixQuote(String arg) {
+        if (POSIX_SAFE.matcher(arg).matches()) {
+            return arg;
+        }
+        return "'" + arg.replace("'", "'\\''") + "'";
     }
 
     // endregion
