@@ -1,10 +1,10 @@
 //JAVA 25+
 //RUNTIME_OPTIONS --enable-native-access=ALL-UNNAMED
-//SOURCES UrlConverter.java
+//DEPS com.formdev:flatlaf:3.6.1
+//SOURCES Cli.java UrlConverter.java TerminalLauncher.java CommandSecurityValidator.java
 package dev.jbang.launch;
 
 import static dev.jbang.launch.UrlConverter.urlToCommand;
-import static dev.jbang.launch.UrlConverter.urlToCommandString;
 import static java.awt.Desktop.getDesktop;
 import static java.awt.Desktop.isDesktopSupported;
 import static java.awt.GraphicsEnvironment.isHeadless;
@@ -24,7 +24,6 @@ import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URI;
 import java.util.Arrays;
-import java.util.Scanner;
 
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
@@ -36,53 +35,30 @@ import com.formdev.flatlaf.FlatLightLaf;
 
 public class JBangLaunch {
     public static void main(String[] args) {
-        if (args != null && args.length > 0) {
-            // Check for conversion flags
-            if (args[0].equals("--to-url")) {
-                if (args.length < 2) {
-                    err.println("Usage: jbang-launch --to-url jbang <command> [args]");
-                    err.println("       jbang-launch --to-url - (read command from stdin)");
-                    exit(1);
-                }
-                
-                var commandArgs = readFromStdinOrArgs(args, 1);
-                
-                var url = UrlConverter.commandToUrl(commandArgs);
-                out.println(url);
-                exit(0);
-            } else if (args[0].equals("--from-url")) {
-                if (args.length < 2) {
-                    err.println("Usage: jbang-launch --from-url <jbang://url>");
-                    err.println("       jbang-launch --from-url - (read URL from stdin)");
-                    exit(1);
-                }
-                
-                String url = readFromStdinOrArgs(args, 1)[0];
-                
-                out.println(urlToCommandString(url));
-                exit(0);
-            }
+        if (args != null && Cli.isCommand(args)) {
+            exit(Cli.run(args, System.in, out, err));
         }
 
         // Original URL handler functionality
         installURIListener();
 
         if (args != null && args.length > 0) {
-            String firstArg = args[0];
-
-            URI uri = URI.create(firstArg);
-
-            if (uri != null && uri.getScheme() != null) {
-                handleURI(uri);
-                // Don't exit immediately - let the dialog handle the flow
-                return;
+            URI uri = Cli.parseUri(args[0], err);
+            if (uri == null) {
+                exit(1);
             }
+            handleURI(uri);
+            // Don't exit immediately - let the dialog handle the flow
+            return;
         }
-        
-        // If no URI was provided as argument, keep the application alive
-        // for URI handler functionality (especially on macOS)
+
+        if (!Cli.waitsForUriEvents(System.getProperty("os.name"))) {
+            Cli.printUsage(err);
+            exit(1);
+        }
+
+        // On macOS the URL arrives as an event after startup, so keep the application alive
         try {
-            // Keep the main thread alive
             Thread.currentThread().join();
         } catch (InterruptedException e) {
             // Exit gracefully if interrupted
@@ -275,30 +251,4 @@ try {
       }
       
     }
-    
-    /**
-     * Reads input from stdin if the argument is "-", otherwise returns the argument at the specified index.
-     * 
-     * @param args the command line arguments
-     * @param index the index of the argument to check
-     * @return array of strings (either from stdin or the single argument)
-     */
-    private static String[] readFromStdinOrArgs(String[] args, int index) {
-        if (args[index].equals("-")) {
-            // Read from stdin
-            try (var sc = new Scanner(System.in)) {
-            if (sc.hasNextLine()) {
-                String input = sc.nextLine().trim();
-            } else {
-                err.println("No input provided on stdin");
-                exit(1);
-                return new String[0]; // This line will never be reached due to System.exit(1)
-            }
-            }
-        } else {
-            return Arrays.copyOfRange(args, index, args.length);
-        }
-        return new String[0];
-    }
 }
-

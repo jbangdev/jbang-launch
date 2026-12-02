@@ -1,0 +1,103 @@
+package dev.jbang.launch;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+@DisplayName("Cli Tests")
+class CliTest {
+
+    private final ByteArrayOutputStream out = new ByteArrayOutputStream();
+    private final ByteArrayOutputStream err = new ByteArrayOutputStream();
+
+    private int run(String stdin, String... args) {
+        var in = new ByteArrayInputStream(stdin.getBytes(StandardCharsets.UTF_8));
+        return Cli.run(args, in, new PrintStream(out, true, StandardCharsets.UTF_8),
+                new PrintStream(err, true, StandardCharsets.UTF_8));
+    }
+
+    private String out() {
+        return out.toString(StandardCharsets.UTF_8).trim();
+    }
+
+    private String err() {
+        return err.toString(StandardCharsets.UTF_8).trim();
+    }
+
+    @Test
+    @DisplayName("--to-url converts command line arguments")
+    void toUrlFromArgs() {
+        assertThat(run("", "--to-url", "jbang", "run", "Hello World.java")).isZero();
+        assertThat(out()).isEqualTo("jbang:///run/Hello%20World.java");
+    }
+
+    @Test
+    @DisplayName("--to-url - reads a quoted command line from stdin")
+    void toUrlFromStdin() {
+        assertThat(run("jbang run \"Hello World.java\" 'it''s' \"say \\\"hi\\\"\"\n", "--to-url", "-")).isZero();
+        assertThat(UrlConverter.urlToCommand(out()))
+                .containsExactly("jbang", "run", "Hello World.java", "its", "say \"hi\"");
+    }
+
+    @Test
+    @DisplayName("--to-url - accepts what --from-url prints")
+    void toUrlAcceptsFromUrlOutput() {
+        String url = "jbang:///run/Hello%20World.java/--name%3D%22John%22";
+        assertThat(run("", "--from-url", url)).isZero();
+        String command = out();
+        out.reset();
+
+        assertThat(run(command + "\n", "--to-url", "-")).isZero();
+        assertThat(out()).isEqualTo(UrlConverter.commandToUrl(
+                UrlConverter.urlToCommand(url).toArray(new String[0])).toString());
+    }
+
+    @Test
+    @DisplayName("--from-url - reads the URL from stdin")
+    void fromUrlFromStdin() {
+        assertThat(run("jbang:///run/x.java\n", "--from-url", "-")).isZero();
+        assertThat(out()).isEqualTo("jbang run x.java");
+    }
+
+    @Test
+    @DisplayName("- with empty stdin fails with a message")
+    void emptyStdin() {
+        assertThat(run("", "--from-url", "-")).isEqualTo(1);
+        assertThat(err()).contains("No input provided on stdin");
+        assertThat(run("", "--to-url", "-")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("an argument that is not a valid URI is rejected with a message")
+    void invalidUri() {
+        assertThat(Cli.parseUri("not a uri", new PrintStream(err, true, StandardCharsets.UTF_8))).isNull();
+        assertThat(err()).contains("not a uri");
+    }
+
+    @Test
+    @DisplayName("an argument without a scheme is rejected with a message")
+    void uriWithoutScheme() {
+        assertThat(Cli.parseUri("Hello.java", new PrintStream(err, true, StandardCharsets.UTF_8))).isNull();
+        assertThat(err()).contains("Hello.java");
+    }
+
+    @Test
+    @DisplayName("a jbang:// argument is parsed")
+    void validUri() {
+        assertThat(Cli.parseUri("jbang:///run/x.java", System.err)).hasToString("jbang:///run/x.java");
+    }
+
+    @Test
+    @DisplayName("only macOS waits for URI events after startup")
+    void waitsForUriEventsOnlyOnMac() {
+        assertThat(Cli.waitsForUriEvents("Mac OS X")).isTrue();
+        assertThat(Cli.waitsForUriEvents("Linux")).isFalse();
+        assertThat(Cli.waitsForUriEvents("Windows 11")).isFalse();
+    }
+}
