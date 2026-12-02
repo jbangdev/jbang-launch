@@ -1,7 +1,7 @@
 //JAVA 25+
 //RUNTIME_OPTIONS --enable-native-access=ALL-UNNAMED
 //DEPS com.formdev:flatlaf:3.6.1
-//SOURCES Cli.java UrlConverter.java TerminalLauncher.java CommandSecurityValidator.java
+//SOURCES Cli.java WindowsCommandLine.java UrlConverter.java TerminalLauncher.java CommandSecurityValidator.java
 package dev.jbang.launch;
 
 import static dev.jbang.launch.UrlConverter.urlToCommand;
@@ -43,7 +43,9 @@ public class JBangLaunch {
         installURIListener();
 
         if (args != null && args.length > 0) {
-            URI uri = Cli.parseUri(args[0], err);
+            boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+            String url = Cli.urlArgument(args, windows, windows ? WindowsCommandLine.readLauncherCommandLine() : null, err);
+            URI uri = url == null ? null : Cli.parseUri(url, err);
             if (uri == null) {
                 exit(1);
             }
