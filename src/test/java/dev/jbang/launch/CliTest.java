@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.DisplayName;
@@ -85,6 +86,18 @@ class CliTest {
     void uriWithoutScheme() {
         assertThat(Cli.parseUri("Hello.java", new PrintStream(err, true, StandardCharsets.UTF_8))).isNull();
         assertThat(err()).contains("Hello.java");
+    }
+
+    @Test
+    @DisplayName("an unencoded URL (as passed by xdg-open or Windows ShellExecute) is encoded like a browser would")
+    void unencodedUriIsAccepted() {
+        URI uri = Cli.parseUri("jbang:///run/a b/q\"q/<x>/{y}/a|b/back\\slash/^/`t`/café/caf%C3%A9",
+                new PrintStream(err, true, StandardCharsets.UTF_8));
+
+        assertThat(err()).isEmpty();
+        assertThat(UrlConverter.urlToCommand(uri.toString()))
+                .containsExactly("jbang", "run", "a b", "q\"q", "<x>", "{y}", "a|b", "back\\slash", "^", "`t`",
+                        "café", "café");
     }
 
     @Test

@@ -74,7 +74,7 @@ public class Cli {
      */
     public static URI parseUri(String arg, PrintStream err) {
         try {
-            URI uri = new URI(arg);
+            URI uri = new URI(encodeIllegalCharacters(arg));
             if (uri.getScheme() == null) {
                 err.println("Not a jbang:// URL: " + arg);
                 return null;
@@ -84,6 +84,26 @@ public class Cli {
             err.println("Invalid URL: " + arg + " (" + e.getReason() + ")");
             return null;
         }
+    }
+
+    // ASCII characters allowed in a URI by RFC 3986, besides letters and digits; % is kept as-is for existing escapes
+    private static final String URI_CHARS = "-._~:/?#[]@!$&'()*+,;=%";
+
+    /**
+     * Browsers percent-encode characters that are illegal in a URI before handing it over,
+     * but Windows ShellExecute and xdg-open pass hand-written URLs through raw, so do the same here.
+     */
+    private static String encodeIllegalCharacters(String s) {
+        StringBuilder sb = new StringBuilder();
+        for (byte b : s.getBytes(StandardCharsets.UTF_8)) {
+            char c = (char) (b & 0xff);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || URI_CHARS.indexOf(c) >= 0) {
+                sb.append(c);
+            } else {
+                sb.append(String.format("%%%02X", b & 0xff));
+            }
+        }
+        return sb.toString();
     }
 
     /**
