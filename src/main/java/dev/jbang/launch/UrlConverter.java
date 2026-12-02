@@ -92,29 +92,20 @@ public class UrlConverter {
     }
     
     /**
-     * Characters allowed unencoded in an RFC 3986 path segment (pchar),
-     * besides ASCII letters and digits.
-     */
-    private static final String SEGMENT_SAFE = "-._~!$&'()*+,;=:@";
-
-    /**
-     * URL-encodes a string as a single RFC 3986 path segment,
-     * i.e. / % ? # and anything non-ASCII get percent-encoded.
+     * URL-encodes a string as a single RFC 3986 path segment.
+     * The URI constructor quotes everything except /, which it keeps as the path separator.
+     * Any literal % is already quoted to %25 at that point, so encoding / as %2F is unambiguous.
      */
     private static String encode(String s) {
-        StringBuilder sb = new StringBuilder();
-        for (byte b : s.getBytes(StandardCharsets.UTF_8)) {
-            char c = (char) (b & 0xff);
-            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
-                    || SEGMENT_SAFE.indexOf(c) >= 0) {
-                sb.append(c);
-            } else {
-                sb.append(String.format("%%%02X", b & 0xff));
-            }
+        try {
+            URI uri = new URI("http", "example.com", "/" + s, null);
+            // Remove the leading slash that URI adds
+            return uri.getRawPath().substring(1).replace("/", "%2F");
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException("Failed to encode string: " + s, e);
         }
-        return sb.toString();
     }
-    
+
     /**
      * Percent-decodes a path segment using UTF-8 encoding.
      * URLDecoder does form decoding, so + is protected to not become a space.
