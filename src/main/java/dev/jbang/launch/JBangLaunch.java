@@ -1,4 +1,5 @@
-//JAVA 21+
+//JAVA 25+
+//RUNTIME_OPTIONS --enable-native-access=ALL-UNNAMED
 //SOURCES UrlConverter.java
 package dev.jbang.launch;
 
