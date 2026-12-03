@@ -60,6 +60,35 @@ class CliTest {
     }
 
     @Test
+    @DisplayName("--from-url accepts an unencoded URL, like the URL handler does")
+    void fromUrlUnencoded() {
+        assertThat(run("", "--from-url", "jbang:///run/a b.java")).isZero();
+        assertThat(out()).isEqualTo("jbang run \"a b.java\"");
+    }
+
+    @Test
+    @DisplayName("--from-url reports a URL that cannot be parsed instead of throwing")
+    void fromUrlInvalid() {
+        assertThat(run("", "--from-url", "jbang://")).isEqualTo(1);
+        assertThat(err()).contains("Invalid URL: jbang://");
+        assertThat(out()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("--from-url reports a URL without a command instead of throwing")
+    void fromUrlWithoutPath() {
+        assertThat(run("", "--from-url", "jbang:run")).isEqualTo(1);
+        assertThat(err()).isEqualTo("Missing path in jbang:run");
+    }
+
+    @Test
+    @DisplayName("--to-url reports a command line without a command instead of throwing")
+    void toUrlWithoutCommand() {
+        assertThat(run("", "--to-url", "jbang")).isEqualTo(1);
+        assertThat(err()).contains("at least 2 arguments");
+    }
+
+    @Test
     @DisplayName("--from-url - reads the URL from stdin")
     void fromUrlFromStdin() {
         assertThat(run("jbang:///run/x.java\n", "--from-url", "-")).isZero();
