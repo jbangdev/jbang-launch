@@ -101,6 +101,14 @@ class CliTest {
     }
 
     @Test
+    @DisplayName("an unencoded URL without the third slash keeps its first argument")
+    void unencodedUrlWithoutThirdSlash() {
+        URI uri = Cli.parseUri("jbang://run/a b.java", System.err);
+
+        assertThat(UrlConverter.urlToCommand(uri.toString())).containsExactly("jbang", "run", "a b.java");
+    }
+
+    @Test
     @DisplayName("existing %-escapes in an unencoded URL are kept, not encoded again")
     void existingEscapesAreKept() {
         URI uri = Cli.parseUri("jbang:///run/100%25/a%2Fb/%2525/a b", System.err);

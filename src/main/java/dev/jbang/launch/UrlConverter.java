@@ -57,13 +57,18 @@ public class UrlConverter {
             URI uri = new URI(url);
             
             String path = uri.getRawPath();
-            if (path == null || path.isEmpty()) {
+            // In jbang://run/x the URI parser takes "run" as the authority (host), not as part of the path
+            String authority = uri.getRawAuthority();
+            if (path == null || (path.isEmpty() && authority == null)) {
                 throw new IllegalArgumentException("Missing path in " + url);
             }
             
             // Split path into segments and decode each one
             List<String> args = new ArrayList<>();
             args.add(uri.getScheme()); // Add scheme as first argument
+            if (authority != null) {
+                args.add(decode(authority));
+            }
             // Browsers and Windows may append a slash to the URL, so a single trailing slash is ignored
             if (path.endsWith("/")) {
                 path = path.substring(0, path.length() - 1);

@@ -242,15 +242,34 @@ class UrlConverterTest {
     }
 
     @Test
-    @DisplayName("urlToCommand should throw exception for invalid URL")
+    @DisplayName("urlToCommand should throw exception for a URL without //")
     void urlToCommand_ThrowsExceptionForInvalidUrl() {
         // Given
-        String url = "invalid://url:with:colons";
+        String url = "jbang:run:hello.java";
 
         // When/Then
         assertThatThrownBy(() -> UrlConverter.urlToCommand(url))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Missing path in invalid://url:with:colons");
+                .hasMessage("Missing path in jbang:run:hello.java");
+    }
+
+    @ParameterizedTest
+    @DisplayName("urlToCommand treats what follows jbang:// as the first argument when the third slash is left out")
+    @CsvSource({
+            "jbang://run/hello.java,            run|hello.java",
+            "jbang://run/hello.java/,           run|hello.java",
+            "jbang://run,                       run",
+            "jbang://--java/21+/run/a%20b.java, --java|21+|run|a b.java",
+            "jbang://Hello.java,                Hello.java",
+            "jbang://my%20script.java/arg,      my script.java|arg",
+            "jbang://name@catalog/arg,          name@catalog|arg",
+            "jbang://g:a:1.0/arg,               g:a:1.0|arg",
+    })
+    void urlToCommand_FirstArgumentWithoutThirdSlash(String url, String expected) {
+        List<String> expectedArgs = new java.util.ArrayList<>(List.of("jbang"));
+        expectedArgs.addAll(List.of(expected.split("\\|")));
+
+        assertThat(UrlConverter.urlToCommand(url)).isEqualTo(expectedArgs);
     }
 
     @Test
