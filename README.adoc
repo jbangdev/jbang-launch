@@ -64,3 +64,36 @@ a| link:{releases-url}/jbang-launch-early-access-windows-x86_64.msi[MSI]
 |===
 
 
+== Uninstall
+
+[cols="1,3", options="header"]
+|===
+| Platform
+| How
+
+| macOS
+| Move `/Applications/jbang-launch.app` to the Trash.
+
+| Linux
+| `sudo apt remove jbang-launch` (DEB) or `sudo dnf remove jbang-launch` (RPM).
+
+| Windows
+| Settings > Apps > Installed apps > jbang-launch > Uninstall.
+|===
+
+== Code signing policy
+
+Free code signing provided by https://signpath.io[SignPath.io], certificate by https://signpath.org[SignPath Foundation].
+
+The Windows installer is built from the source in this repository by the GitHub Actions workflows in `.github/workflows`, and every release is approved by hand before it is signed.
+
+Team roles:
+
+* Committers and reviewers: https://github.com/orgs/jbangdev/people?query=role%3Aowner[jbangdev owners]. Changes from anyone else come in as pull requests and are reviewed by a committer.
+* Approvers: https://github.com/orgs/jbangdev/people?query=role%3Aowner[jbangdev owners]
+
+=== Privacy policy
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+jbang-launch only acts on a `jbang://` link that you open. It shows the command the link stands for, and after you confirm, runs it with https://jbang.dev[JBang] in a terminal. What that command downloads or sends is up to the command and to JBang, not to jbang-launch.
