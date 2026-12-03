@@ -83,6 +83,8 @@ assemble:
         resourceDir: src/jpackage/osx
       linux:
         types: [deb,rpm]
+        # jpackage only defaults this for rpm (JDK-8276084); keep deb at -1 too
+        appRelease: '1'
         maintainer: jbang@jbang.dev
         icon: 'src/media/icon_256x256.png'
         resourceDir: src/jpackage/linux
