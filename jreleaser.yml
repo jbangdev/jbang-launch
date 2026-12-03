@@ -6,8 +6,11 @@ environment:
 
 project:
   name: jbang-launch
-  description: JBang Launch desd
-  longDescription: JBang Launch long desc
+  description: Handles jbang:// links by running them with jbang in a terminal
+  longDescription: |
+    jbang-launch registers the jbang:// URL scheme on macOS, Linux and Windows.
+    Clicking a jbang:// link shows the jbang command it encodes and, once confirmed,
+    runs it in a terminal.
   links:
     homepage: https://github.com/jbangdev/jbang-launch
   authors:
