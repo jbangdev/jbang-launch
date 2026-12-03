@@ -31,15 +31,30 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      # TerminalLauncherE2ETest opens a real terminal running jbang
+      # TerminalLauncherE2ETest opens a real terminal running jbang.
+      # setup-jbang's Linux install is broken, so Linux uses the repo's jbang wrapper
       - name: Setup JBang
         if: runner.os == 'Windows'
         uses: jbangdev/setup-jbang@2b1b465a7b75f4222b81426f23a01e013aa7b95c # v0.1.1
 
+      - name: Put jbang on the PATH
+        if: runner.os == 'Linux'
+        run: echo "$GITHUB_WORKSPACE" >> "$GITHUB_PATH"
+
       - name: Enable end-to-end tests
-        if: runner.os == 'Windows'
+        if: runner.os != 'macOS'
         shell: bash
         run: echo "JBANG_LAUNCH_E2E=true" >> "$GITHUB_ENV"
 
+      # xterm also registers itself as x-terminal-emulator
+      - name: Install terminal
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q xterm xvfb
+
       - name: Build
+        if: runner.os != 'Linux'
         run: ./mvnw -ntp -B verify
+
+      - name: Build (virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run ./mvnw -ntp -B verify
