@@ -96,4 +96,11 @@ Team roles:
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
-jbang-launch only acts on a `jbang://` link that you open. It shows the command the link stands for, and after you confirm, runs it with https://jbang.dev[JBang] in a terminal. What that command downloads or sends is up to the command and to JBang, not to jbang-launch.
+jbang-launch itself makes no network requests. It only acts on a `jbang://` link that you open: it shows the command the link stands for, and after you confirm, runs it with https://jbang.dev[JBang] in a terminal.
+
+JBang, which runs the command, does use the network:
+
+* *Version check and usage statistics:* at most once a day JBang fetches `version.txt` from https://jbang.dev to see if a newer version is available. The request's user-agent contains the JBang, Java and operating system versions and nothing that identifies a person. These requests are counted to produce aggregate usage statistics, published at https://jbang.dev/usage. Set the `JBANG_NO_VERSION_CHECK` environment variable, or run JBang with `--offline`, to turn the check off. See https://www.jbang.dev/documentation/jbang/latest/installation.html#version-check[Version Check] in the JBang documentation.
+* *Downloads:* JBang downloads what the command needs, such as the script, its dependencies and a JDK.
+
+What the launched script or application itself sends or downloads is up to that script or application.
