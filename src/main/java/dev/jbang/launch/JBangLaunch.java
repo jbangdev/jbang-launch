@@ -1,10 +1,9 @@
 //JAVA 25+
 //RUNTIME_OPTIONS --enable-native-access=ALL-UNNAMED
 //DEPS com.formdev:flatlaf:3.6.1
-//SOURCES Cli.java WindowsCommandLine.java UrlConverter.java TerminalLauncher.java CommandSecurityValidator.java
+//SOURCES Cli.java WindowsCommandLine.java UrlHandler.java UrlConverter.java TerminalLauncher.java CommandSecurityValidator.java
 package dev.jbang.launch;
 
-import static dev.jbang.launch.UrlConverter.urlToCommand;
 import static java.awt.Desktop.getDesktop;
 import static java.awt.Desktop.isDesktopSupported;
 import static java.awt.GraphicsEnvironment.isHeadless;
@@ -13,17 +12,12 @@ import static java.lang.System.exit;
 import static java.lang.System.out;
 
 import java.awt.Desktop;
-import java.awt.Frame;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.MouseInfo;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.awt.Window.Type;
-import java.io.IOException;
-import java.lang.reflect.InvocationTargetException;
 import java.net.URI;
-import java.util.Arrays;
 
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
@@ -84,66 +78,70 @@ public class JBangLaunch {
     }
 
     private static void handleURI(URI uri) {
-        // Convert URI to command using UrlConverter
-        String[] commandArgs = urlToCommand(uri.toString()).toArray(new String[0]);
-        
         if (isHeadless()) {
-            out.println("URL: " + uri);
-            out.println("Command: " + String.join(" ", commandArgs));
-            // Execute the command in headless mode
-            executeJbangCommand(commandArgs);
-        } else {
-            setupLookAndFeel();
-            
-            SwingUtilities.invokeLater(() -> {
-                try {
-                    Rectangle screenBounds = getActiveScreenBounds();
-                    
-                    // Create a simple confirmation dialog
-                    JOptionPane optionPane = new JOptionPane(
-                        "Execute jbang command?\n\n" + String.join(" ", commandArgs),
-                        JOptionPane.QUESTION_MESSAGE,
-                        JOptionPane.YES_NO_OPTION
-                    );
-                    
-                    JDialog dialog = optionPane.createDialog("jbang:// URL Handler");
-                    
-                    // Position the dialog on the same screen as the mouse, but centered
-                    int dialogX = screenBounds.x + (screenBounds.width / 2) - 150;
-                    int dialogY = screenBounds.y + (screenBounds.height / 2) - 75;
-                    
-                    dialog.setLocation(dialogX, dialogY);
-                    
-                    // Show the dialog
-                    dialog.setVisible(true);
-                    
-                    // Get the result
-                    Object selectedValue = optionPane.getValue();
-                    int result = JOptionPane.CLOSED_OPTION;
-                    
-                    if (selectedValue != null) {
-                        if (selectedValue.equals(JOptionPane.YES_OPTION)) {
-                            result = JOptionPane.YES_OPTION;
-                        } else if (selectedValue.equals(JOptionPane.NO_OPTION)) {
-                            result = JOptionPane.NO_OPTION;
-                        }
-                    }
-                    
-                    if (result == JOptionPane.YES_OPTION) {
-                        // Execute the command
-                        executeJbangCommand(commandArgs);
-                    }
-                    
-                    
-                    // Exit after dialog is handled
-                    exit(0);
-                } catch (Exception e) {
-                    err.println("Error showing dialog: " + e.getMessage());
-                    e.printStackTrace();
-                    exit(1);
-                }
-            });
-            
+            exit(new UrlHandler(new HeadlessUi(), TerminalLauncher::launchInTerminal).handle(uri));
+        }
+        setupLookAndFeel();
+        SwingUtilities.invokeLater(() -> {
+            try {
+                exit(new UrlHandler(new SwingUi(), TerminalLauncher::launchInTerminal).handle(uri));
+            } catch (Exception e) {
+                err.println("Error handling " + uri + ": " + e.getMessage());
+                e.printStackTrace();
+                exit(1);
+            }
+        });
+    }
+
+    /**
+     * Asks and tells the user through dialogs.
+     */
+    private static class SwingUi implements UrlHandler.Ui {
+        @Override
+        public boolean canConfirm() {
+            return true;
+        }
+
+        @Override
+        public boolean confirm(String command) {
+            JOptionPane optionPane = new JOptionPane("Execute jbang command?\n\n" + command,
+                    JOptionPane.QUESTION_MESSAGE, JOptionPane.YES_NO_OPTION);
+            showDialog(optionPane, "jbang:// URL Handler");
+            return Integer.valueOf(JOptionPane.YES_OPTION).equals(optionPane.getValue());
+        }
+
+        @Override
+        public void showError(String title, String message) {
+            showDialog(new JOptionPane(message, JOptionPane.ERROR_MESSAGE, JOptionPane.DEFAULT_OPTION), title);
+        }
+
+        private static void showDialog(JOptionPane optionPane, String title) {
+            JDialog dialog = optionPane.createDialog(title);
+            // Position the dialog on the same screen as the mouse, but centered
+            Rectangle screenBounds = getActiveScreenBounds();
+            dialog.setLocation(screenBounds.x + (screenBounds.width - dialog.getWidth()) / 2,
+                    screenBounds.y + (screenBounds.height - dialog.getHeight()) / 2);
+            dialog.setVisible(true);
+        }
+    }
+
+    /**
+     * Without a display there is no way to confirm, so commands are never run.
+     */
+    private static class HeadlessUi implements UrlHandler.Ui {
+        @Override
+        public boolean canConfirm() {
+            return false;
+        }
+
+        @Override
+        public boolean confirm(String command) {
+            return false;
+        }
+
+        @Override
+        public void showError(String title, String message) {
+            err.println(title + ": " + message);
         }
     }
 
@@ -186,71 +184,5 @@ public class JBangLaunch {
             err.println("WARN: Failed to set look and feel");
             e.printStackTrace();
         }
-    }
-    
-    /**
-     * Shows a security error dialog to the user.
-     */
-    private static void showSecurityErrorDialog(String title, String message) {
-        
-        
-try {
-
-                 Rectangle screenBounds = getActiveScreenBounds();
-                    
-                    JOptionPane optionPane = new JOptionPane(
-                        "Security Error\n\n" + message + "\n\nThis command was rejected for security reasons.",
-                        JOptionPane.ERROR_MESSAGE,
-                        JOptionPane.DEFAULT_OPTION
-                    );
-                    
-                    JDialog dialog = optionPane.createDialog(title);
-                    
-                    // Position the dialog on the same screen as the mouse, but centered
-                    int dialogX = screenBounds.x + (screenBounds.width / 2) - 200;
-                    int dialogY = screenBounds.y + (screenBounds.height / 2) - 100;
-                    
-                    dialog.setLocation(dialogX, dialogY);
-                    
-                    // Show the dialog
-                    dialog.setVisible(true);
-                    
-                    // Exit after dialog is handled
-                    exit(0);
-                } catch (Exception e) {
-                    err.println("Error showing security dialog: " + e.getMessage());
-                    e.printStackTrace();
-                    exit(1);
-                }
-            
-       
-    }
-    
-    /**
-     * Executes a jbang command with stdin redirected to /dev/null to discard input.
-     */
-    private static void executeJbangCommand(String... args) {
-       System.out.println("Executing jbang command: " + String.join(" ", args));
-
-      try {
-        TerminalLauncher.launchInTerminal(Arrays.asList(args));
-        System.out.println("Command executed successfully");
-      } catch (IOException e) {
-        if (isHeadless()) {
-            err.println("Failed to execute jbang command: " + e.getMessage());
-            e.printStackTrace();
-            exit(1);
-        } else {
-            showSecurityErrorDialog("Execution Error", "Failed to execute jbang command: " + e.getMessage());
-        }
-      } catch (SecurityException e) {
-        if (isHeadless()) {
-            err.println("Security violation: " + e.getMessage());
-            exit(1);
-        } else {
-            showSecurityErrorDialog("Security Violation", e.getMessage());
-        }
-      }
-      
     }
 }
