@@ -6,6 +6,10 @@ on:
       project-version:
         required: true
         type: string
+      ref:
+        description: 'Commit to build'
+        required: true
+        type: string
       java-version:
         default: '25'
         required: false
@@ -14,6 +18,9 @@ on:
         default: 'temurin'
         required: false
         type: string
+
+permissions:
+  contents: read
 
 jobs:
   assemble:
@@ -24,15 +31,15 @@ jobs:
         job: 
           - { os: ubuntu-latest,    platform: linux-x86_64,   platformReplaced: linux-x86_64   }
           - { os: ubuntu-22.04-arm, platform: linux-aarch_64, platformReplaced: linux-aarch64  }
-          - { os: macos-13,         platform: osx-x86_64,     platformReplaced: osx-x86_64     }
-          - { os: macos-14,         platform: osx-aarch_64,   platformReplaced: osx-aarch64    }
+          - { os: macos-15-intel,   platform: osx-x86_64,     platformReplaced: osx-x86_64     }
+          - { os: macos-15,         platform: osx-aarch_64,   platformReplaced: osx-aarch64    }
           - { os: windows-latest,   platform: windows-x86_64, platformReplaced: windows-x86_64 }
     runs-on: ${{ matrix.job.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
-          ref: main
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
 
       - name: Setup Java

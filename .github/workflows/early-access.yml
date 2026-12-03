@@ -8,6 +8,9 @@ env:
   JAVA_VERSION: '25'
   JAVA_DISTRO: 'temurin'
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -34,19 +37,22 @@ jobs:
         shell: bash
         run: |
           VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
-          echo "VERSION=$(echo $VERSION)" >> $GITHUB_OUTPUT
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
 
   assemble:
     needs: [ precheck ]
-    if: endsWith(${{ needs.precheck.outputs.VERSION }}, '-SNAPSHOT')
-    uses: jbangdev/jbang-launch/.github/workflows/reusable-assemble.yml@87a1e41022d123e3c7447e0899a1adf7800ca5f8 # main
+    if: endsWith(needs.precheck.outputs.VERSION, '-SNAPSHOT')
+    uses: ./.github/workflows/reusable-assemble.yml
     with:
       project-version: ${{ needs.precheck.outputs.VERSION }}
+      ref: ${{ github.sha }}
 
   release:
     needs: [ precheck, assemble ]
-    if: endsWith(${{ needs.precheck.outputs.VERSION }}, '-SNAPSHOT')
+    if: endsWith(needs.precheck.outputs.VERSION, '-SNAPSHOT')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
