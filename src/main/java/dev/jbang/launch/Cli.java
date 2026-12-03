@@ -28,6 +28,15 @@ public class Cli {
      * @return the process exit code
      */
     public static int run(String[] args, InputStream in, PrintStream out, PrintStream err) {
+        try {
+            return convert(args, in, out, err);
+        } catch (IllegalArgumentException e) {
+            err.println(e.getMessage());
+            return 1;
+        }
+    }
+
+    private static int convert(String[] args, InputStream in, PrintStream out, PrintStream err) {
         if (args[0].equals("--to-url")) {
             if (args.length < 2) {
                 err.println("Usage: jbang-launch --to-url jbang <command> [args]");
@@ -62,7 +71,11 @@ public class Cli {
                 }
             }
 
-            out.println(UrlConverter.urlToCommandString(url));
+            URI uri = parseUri(url, err);
+            if (uri == null) {
+                return 1;
+            }
+            out.println(UrlConverter.urlToCommandString(uri.toString()));
             return 0;
         }
     }
